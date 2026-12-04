@@ -1,53 +1,35 @@
-package main
+package cli
 
 import (
 	"crypto/md5"
 	"fmt"
 	"github.com/mitchellh/go-homedir"
 	"github.com/sevlyar/go-daemon"
-	"log"
 	"os"
 	"path/filepath"
 )
 
-var (
-	homeDir string
-	logsDir string
-	pidsDir string
-)
-
-func init() {
+func daemonContextByMountPoint(mountPoint string) (daemon.Context, error) {
 	userHomeDir, err := homedir.Dir()
 	if err != nil {
-		log.Fatalf("failed to get user home path: %v", err)
+		return daemon.Context{}, fmt.Errorf("failed to get user home path: %w", err)
 	}
-
-	homeDir = userHomeDir + "/.gitfs"
-	logsDir = homeDir + "/logs"
-	pidsDir = homeDir + "/pids"
-
-	for _, dir := range []string{
-		homeDir,
-		logsDir,
-		pidsDir,
-	} {
-		err := os.MkdirAll(dir, 0755)
-		if err != nil {
-			log.Fatalf("failed to create home path: %v", err)
+	homeDir := filepath.Join(userHomeDir, ".gitfs")
+	logsDir, pidsDir := filepath.Join(homeDir, "logs"), filepath.Join(homeDir, "pids")
+	for _, dir := range []string{logsDir, pidsDir} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return daemon.Context{}, fmt.Errorf("failed to create daemon directory: %w", err)
 		}
 	}
-}
-
-func daemonContextByMountPoint(mountPoint string) (daemon.Context, error) {
-	mountPoint, err := filepath.Abs(mountPoint)
+	mountPoint, err = filepath.Abs(mountPoint)
 	if err != nil {
 		return daemon.Context{}, fmt.Errorf("unable to get absolute path for '%s': %w", mountPoint, err)
 	}
 
 	return daemon.Context{
-		PidFileName: pidFileName(mountPoint),
+		PidFileName: pidFileName(pidsDir, mountPoint),
 		PidFilePerm: 0644,
-		LogFileName: logFileName(mountPoint),
+		LogFileName: logFileName(logsDir, mountPoint),
 		LogFilePerm: 0640,
 		WorkDir:     "./",
 		Args:        os.Args,
@@ -59,10 +41,10 @@ func mountPointHash(mountPoint string) string {
 	return fmt.Sprintf("%x", hash)
 }
 
-func pidFileName(mountPoint string) string {
+func pidFileName(pidsDir, mountPoint string) string {
 	return fmt.Sprintf("%s/%s-%s.pid", pidsDir, filepath.Base(mountPoint), mountPointHash(mountPoint))
 }
 
-func logFileName(mountPoint string) string {
+func logFileName(logsDir, mountPoint string) string {
 	return fmt.Sprintf("%s/%s-%s.log", logsDir, filepath.Base(mountPoint), mountPointHash(mountPoint))
 }

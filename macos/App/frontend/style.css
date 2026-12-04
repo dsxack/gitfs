@@ -1,0 +1,27 @@
+:root { color-scheme: light dark; font: 14px -apple-system, system-ui, sans-serif; }
+body { margin: 0; color: CanvasText; background: Canvas; }
+main { padding: 22px 26px; }
+h1 { margin: 0 0 6px; font-size: 24px; }
+p { margin: 0 0 16px; }
+form { display: grid; gap: 7px; }
+label { font-weight: 600; }
+.field, .actions { display: flex; gap: 8px; }
+.field { margin-bottom: 5px; }
+.actions { margin-top: 6px; flex-wrap: wrap; }
+input, button { font: inherit; border: 1px solid GrayText; border-radius: 7px; padding: 7px 10px; }
+input { flex: 1; min-width: 0; }
+button:not(:disabled) { cursor: pointer; }
+.primary { background: #245bc6; color: white; border-color: #245bc6; }
+button:disabled { opacity: .46; }
+#status { margin-top: 10px; overflow-wrap: anywhere; }
+.error { color: #b93636; }
+@media (prefers-color-scheme: dark) { .error { color: #ff9393; } }
+
+.diagnostics { border-top: 1px solid GrayText; margin-top: 12px; padding-top: 10px; }
+.profile-toggle { display: flex; align-items: center; gap: 7px; }
+.profile-toggle input { flex: 0 0 auto; margin: 0; }
+#profile-address { margin-top: 8px; }
+#profile-url { width: 100%; box-sizing: border-box; margin-top: 4px; font-family: ui-monospace, monospace; }
+#profile-address:not([hidden]) { display: block; }
+#profile-status { margin: 6px 0 0; overflow-wrap: anywhere; }
+#profile-status:empty { display: none; }

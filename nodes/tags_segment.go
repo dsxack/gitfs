@@ -42,15 +42,14 @@ func (node *TagSegmentNode) Lookup(ctx context.Context, name string, _ *fuse.Ent
 		With(slog.String("lookupTagSegmentName", name)).
 		With(slog.String("tagPrefix", node.tagPrefix))
 	revision := revisionTagName(filepath.Join(node.tagPrefix, name))
-	tags, err := node.repository.Tags()
+	ref, hasPrefix, err := findNamedReference(node.repository, node.repository.Tags, revision)
 	if err != nil {
 		logger.Error("Error lookup tag segment", slog.String("error", err.Error()))
 		return nil, syscall.ENOENT
 	}
 
-	ok, hasPrefix := iter.HasReference(tags, revision)
-	if ok {
-		tagNode, err := NewObjectTreeNodeByRevision(node.repository, revision)
+	if ref != nil {
+		tagNode, err := objectTreeForReference(node.repository, ref)
 		if err != nil {
 			logger.Error("Error lookup tag object tree", slog.String("error", err.Error()))
 			return nil, syscall.ENOENT

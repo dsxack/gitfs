@@ -5,18 +5,18 @@ import (
 	"strings"
 )
 
-func HasReference(iter Iter[*plumbing.Reference], name string) (bool, bool) {
-	has := false
+func FindReference(iter Iter[*plumbing.Reference], name string) (*plumbing.Reference, bool) {
+	var exact *plumbing.Reference
 	hasPrefix := false
 	_ = iter.ForEach(func(reference *plumbing.Reference) error {
 		refName := reference.Name().String()
 		if refName == name {
-			has = true
+			exact = reference
 		}
 		if strings.HasPrefix(refName, name) {
 			hasPrefix = true
 		}
 		return nil
 	})
-	return has, hasPrefix
+	return exact, hasPrefix
 }
