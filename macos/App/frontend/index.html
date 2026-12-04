@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'">
+  <title>GitFS</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <main>
+    <h1>GitFS</h1>
+    <p>Mount a local repository as a read-only folder for editors and command-line tools.</p>
+    <form>
+      <label for="repository">Repository</label>
+      <div class="field"><input id="repository" placeholder="Local Git repository" required><button type="button" data-choose="repository">Choose…</button></div>
+      <label for="mountPoint">Mount folder</label>
+      <div class="field"><input id="mountPoint" placeholder="Existing empty folder" required><button type="button" data-choose="mountPoint">Choose…</button></div>
+      <div class="actions">
+        <button type="submit" class="primary">Mount read-only</button>
+        <button id="unmount" type="button" disabled>Unmount</button>
+        <button id="reveal" type="button" disabled>Open in Finder</button>
+      </div>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section class="diagnostics" aria-label="Diagnostics">
+      <label class="profile-toggle"><input id="pprof" type="checkbox" disabled> Enable local pprof</label>
+      <label id="profile-address" for="profile-url" hidden>Profile URL
+        <input id="profile-url" type="url" readonly spellcheck="false">
+      </label>
+      <p id="profile-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+</body>
+</html>

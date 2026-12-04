@@ -42,14 +42,13 @@ func NewTagsNode(repository *git.Repository) *TagsNode {
 func (node *TagsNode) Lookup(ctx context.Context, name string, _ *fuse.EntryOut) (*fs.Inode, syscall.Errno) {
 	logger := slog.Default().With(slog.String("lookupTagName", name))
 	revision := revisionTagName(name)
-	tags, err := node.repository.Tags()
+	ref, hasPrefix, err := findNamedReference(node.repository, node.repository.Tags, revision)
 	if err != nil {
 		logger.Error("Error lookup tag", slog.String("error", err.Error()))
 		return nil, syscall.ENOENT
 	}
-	ok, hasPrefix := iter.HasReference(tags, revision)
-	if ok {
-		branchNode, err := NewObjectTreeNodeByRevision(node.repository, revision)
+	if ref != nil {
+		branchNode, err := objectTreeForReference(node.repository, ref)
 		if err != nil {
 			logger.Error("Error lookup tag object tree", slog.String("error", err.Error()))
 			return nil, syscall.ENOENT

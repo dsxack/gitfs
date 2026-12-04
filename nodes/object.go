@@ -33,6 +33,14 @@ type ObjectTreeNode struct {
 // NewObjectTreeNodeByRevision creates a new ObjectTreeNode by a revision name.
 // The revision name can be a branch name, a tag name or a commit hash.
 func NewObjectTreeNodeByRevision(repository *git.Repository, revision string) (*ObjectTreeNode, error) {
+	// A real commit at a full object ID takes precedence over a like-named ref.
+	// Other inputs (including annotated tag IDs and revision expressions) use
+	// go-git's existing resolver.
+	if plumbing.IsHash(revision) {
+		if commit, err := repository.CommitObject(plumbing.NewHash(revision)); err == nil {
+			return objectTreeForCommit(repository, revision, commit)
+		}
+	}
 	h, err := repository.ResolveRevision(plumbing.Revision(revision))
 	if err != nil {
 		return nil, fmt.Errorf("repository: resolve revision: %v", err)
@@ -43,6 +51,23 @@ func NewObjectTreeNodeByRevision(repository *git.Repository, revision string) (*
 		return nil, fmt.Errorf("repository: commit object: %v", err)
 	}
 
+	return objectTreeForCommit(repository, revision, commit)
+}
+
+// A fully qualified hash reference is already resolved. Reuse its commit
+// instead of rereading refs and decoding the same commit again. Symbolic refs,
+// annotated tags and unconventional revisions retain the existing resolver.
+func objectTreeForReference(repository *git.Repository, ref *plumbing.Reference) (*ObjectTreeNode, error) {
+	revision := ref.Name().String()
+	if ref.Type() == plumbing.HashReference && ref.Name().Validate() == nil {
+		if commit, err := repository.CommitObject(ref.Hash()); err == nil {
+			return objectTreeForCommit(repository, revision, commit)
+		}
+	}
+	return NewObjectTreeNodeByRevision(repository, revision)
+}
+
+func objectTreeForCommit(repository *git.Repository, revision string, commit *object.Commit) (*ObjectTreeNode, error) {
 	tree, err := commit.Tree()
 	if err != nil {
 		return nil, fmt.Errorf("commit tree: %v", err)
@@ -71,6 +96,40 @@ func NewObjectTreeNode(
 	}
 }
 
+type FileMetadata struct {
+	Size     uint64
+	Mode     uint32
+	Modified int64
+}
+
+// LookupFileMetadata reports file attributes without materializing its blob.
+// A false result means this entry is not a file; use ordinary lookup for it.
+func (node *ObjectTreeNode) LookupFileMetadata(name string) (FileMetadata, bool, syscall.Errno) {
+	entry, err := node.tree.FindEntry(name)
+	if err != nil {
+		return FileMetadata{}, true, syscall.ENOENT
+	}
+	if !entry.Mode.IsFile() {
+		return FileMetadata{}, false, 0
+	}
+
+	size, err := node.repository.Storer.EncodedObjectSize(entry.Hash)
+	if err != nil {
+		// In particular, filesystem storage can read shared objects from
+		// alternates even when its size-specific method can't find them.
+		file, err := node.tree.TreeEntryFile(entry)
+		if err != nil {
+			return FileMetadata{}, true, syscall.ENOENT
+		}
+		size = file.Size
+	}
+	return FileMetadata{
+		Size:     uint64(size),
+		Mode:     uint32(entry.Mode),
+		Modified: node.commit.Committer.When.Unix(),
+	}, true, 0
+}
+
 func (node *ObjectTreeNode) Lookup(ctx context.Context, name string, _ *fuse.EntryOut) (*fs.Inode, syscall.Errno) {
 	logger := slog.Default().With(slog.String("lookupEntryName", name))
 	entry, err := node.tree.FindEntry(name)
@@ -79,7 +138,7 @@ func (node *ObjectTreeNode) Lookup(ctx context.Context, name string, _ *fuse.Ent
 		return nil, syscall.ENOENT
 	}
 	if entry.Mode.IsFile() {
-		file, err := node.tree.File(name)
+		file, err := node.tree.TreeEntryFile(entry)
 		if err != nil {
 			logger.Error("Error lookup entry of object tree", slog.String("error", err.Error()))
 			return nil, syscall.ENOENT

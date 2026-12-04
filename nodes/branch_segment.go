@@ -42,15 +42,14 @@ func (node *BranchSegmentNode) Lookup(ctx context.Context, name string, _ *fuse.
 		With(slog.String("lookupBranchSegmentName", name)).
 		With(slog.String("branchPrefix", node.branchPrefix))
 	revision := revisionBranchName(filepath.Join(node.branchPrefix, name))
-	branches, err := node.repository.Branches()
+	ref, hasPrefix, err := findNamedReference(node.repository, node.repository.Branches, revision)
 
 	if err != nil {
 		logger.Error("Error lookup branch segment", slog.String("error", err.Error()))
 		return nil, syscall.ENOENT
 	}
-	ok, hasPrefix := iter.HasReference(branches, revision)
-	if ok {
-		branchNode, err := NewObjectTreeNodeByRevision(node.repository, revision)
+	if ref != nil {
+		branchNode, err := objectTreeForReference(node.repository, ref)
 		if err != nil {
 			logger.Error("Error lookup branch object tree", slog.String("error", err.Error()))
 			return nil, syscall.ENOENT

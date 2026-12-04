@@ -43,14 +43,13 @@ func NewBranchesNode(repository *git.Repository) *BranchesNode {
 func (node *BranchesNode) Lookup(ctx context.Context, name string, _ *fuse.EntryOut) (*fs.Inode, syscall.Errno) {
 	logger := slog.Default().With(slog.String("lookupBranchName", name))
 	revision := revisionBranchName(name)
-	branches, err := node.repository.Branches()
+	ref, hasPrefix, err := findNamedReference(node.repository, node.repository.Branches, revision)
 	if err != nil {
 		logger.Error("Error lookup branch", slog.String("error", err.Error()))
 		return nil, syscall.ENOENT
 	}
-	ok, hasPrefix := iter.HasReference(branches, revision)
-	if ok {
-		branchNode, err := NewObjectTreeNodeByRevision(node.repository, revision)
+	if ref != nil {
+		branchNode, err := objectTreeForReference(node.repository, ref)
 		if err != nil {
 			logger.Error("Error lookup branch object tree", slog.String("error", err.Error()))
 			return nil, syscall.ENOENT

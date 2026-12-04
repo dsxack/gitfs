@@ -107,3 +107,8 @@ func (h FileHandler) Read(_ context.Context, dest []byte, off int64) (fuse.ReadR
 
 	return fuse.ReadResultData(dest[:n]), 0
 }
+
+// OpenContent opens the committed blob without reading the whole file.
+func (node *FileNode) OpenContent() (io.ReadCloser, error) {
+	return node.file.Reader()
+}
